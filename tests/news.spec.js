@@ -1,50 +1,66 @@
 const { test, expect } = require('@playwright/test');
+const { NewsPage } = require('../pages/NewsPage');
 
-// Ссылка с заголовком, а не дублирующая её фотография или баннер с датой.
-function publications(page) {
-  return page.getByRole('link')
-    .and(page.locator('a[href*="/news/fefu-news/"]'))
-    .filter({ visible: true, hasText: /\S/, hasNot: page.getByRole('img') })
-    .filter({ hasNotText: /\b\d{1,2}\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i });
+const searches = [
+  { query: 'ШАХМАТАМ', title: 'Стартует турнир по шахматам' },
+  { query: '  регата  ', title: 'Парусная регата в бухте' },
+];
+
+test('С главной открывается лента новостей', async ({ page }) => {
+  const news = new NewsPage(page);
+  await news.openHome();
+  await news.followNews();
+  await expect(page).toHaveURL(/#page=1$/);
+  await expect(news.heading).toHaveText('Новости');
+  await expect(news.articles.first()).toBeVisible();
+});
+
+test('Enter открывает выбранную статью с тем же заголовком', async ({ page }) => {
+  const news = new NewsPage(page);
+  await news.openFeed();
+  const { title, url } = await news.openFirstArticle();
+  await expect(page).toHaveURL(url);
+  await expect(news.heading).toHaveText(title);
+});
+
+test('Вторая страница показывает другие публикации', async ({ page }) => {
+  const news = new NewsPage(page);
+  await news.openFeed();
+  const first = await news.articles.allTextContents();
+  expect(first.length).toBeGreaterThan(0);
+  await news.goTo(2);
+  await expect(news.status).toHaveText('Страница 2');
+  await expect(news.articles.first()).toBeVisible();
+  for (const title of await news.articles.allTextContents()) {
+    expect(first).not.toContain(title);
+  }
+});
+
+for (const { query, title } of searches) {
+  test('Поиск по заголовку «' + query + '»', async ({ page }) => {
+    const news = new NewsPage(page);
+    await news.openFeed();
+    await news.search(query);
+    await expect(news.articles).toHaveText([title]);
+  });
 }
 
-test('01. Все новости ведут с главной к ленте публикаций', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('link', { name: 'Все новости', exact: true }).click();
-
-  await expect(page).toHaveURL('https://www.dvfu.ru/news/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Новости');
-  await expect(publications(page).first()).toBeVisible();
+test('Нет совпадений — видим сообщение без старых статей', async ({ page }) => {
+  const news = new NewsPage(page);
+  await news.openFeed();
+  await news.search('несуществующаяновость');
+  await expect(news.status).toHaveText('Новостей не найдено');
+  await expect(news.articles).toHaveCount(0);
 });
 
-test('02. Заголовок статьи совпадает с выбранным в ленте', async ({ page }) => {
-  await page.goto('/news/', { waitUntil: 'domcontentloaded' });
-  const link = publications(page).first();
-  await expect(link).toBeVisible();
-  const title = (await link.innerText()).trim();
-  const destination = new URL(await link.getAttribute('href'), page.url());
-  await link.press('Enter');
-
-  await expect(page).toHaveURL(destination.href);
-  const heading = page.getByRole('heading', { level: 1 });
-  await expect(heading).toBeVisible();
-  await expect(heading).toHaveText(title);
-});
-
-test('03. На второй странице появляются другие публикации', async ({ page }) => {
-  await page.goto('/news/', { waitUntil: 'domcontentloaded' });
-  const links = publications(page);
-  await expect(links.first()).toBeVisible();
-  const paths = () => links.evaluateAll(items => items.map(a => a.pathname));
-  const original = new Set(await paths());
-  // В календаре тоже есть число 2. Выбираем его только в списке страниц.
-  const second = page.getByRole('list').getByRole('link', { name: '2', exact: true });
-  const destination = new URL(await second.getAttribute('href'), page.url());
-  await second.press('Enter');
-
-  await expect(page).toHaveURL(destination.href);
-  await expect(links.first()).toBeVisible();
-  await expect.poll(async () => (await paths()).some(path => !original.has(path)),
-    { message: 'Вторая страница должна содержать хотя бы одну новую ссылку' }
-  ).toBe(true);
+test('Запрос из пробелов сбрасывает фильтр и возвращает первую страницу', async ({ page }) => {
+  const news = new NewsPage(page);
+  await news.openFeed();
+  const initial = await news.articles.allTextContents();
+  await news.search(searches[1].query);
+  await expect(news.articles).toHaveText([searches[1].title]);
+  await news.search('   ');
+  await expect(news.query).toHaveValue('');
+  await expect(news.status).toHaveText('Страница 1');
+  await expect(news.articles).toHaveText(initial);
 });
