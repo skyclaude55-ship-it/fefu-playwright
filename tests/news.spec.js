@@ -1,10 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { NewsPage } = require('../pages/NewsPage');
 
-const searches = [
-  { query: 'ШАХМАТАМ', title: 'Стартует турнир по шахматам' },
-  { query: '  регата  ', title: 'Парусная регата в бухте' },
-];
+const searches = require('../data/searches.json');
 
 test('С главной открывается лента новостей', async ({ page }) => {
   const news = new NewsPage(page);
