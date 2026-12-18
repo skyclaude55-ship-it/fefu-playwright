@@ -9,7 +9,6 @@ module.exports = defineConfig({
   expect: { timeout: 15000 },
   reporter: 'list',
   use: {
-    baseURL: 'https://www.dvfu.ru',
     browserName: 'chromium',
     channel: process.env.PW_CHANNEL || undefined,
     locale: 'ru-RU',
