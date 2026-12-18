@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Кампус | Студенческие новости</title>
+<style>
+body{max-width:680px;margin:8vh auto;padding:1rem;background:#f4f7fb;color:#142942;font:18px/1.5 system-ui}
+header{letter-spacing:.15em;font-size:14px;font-weight:bold;color:#12645b}
+a{color:#105498;text-underline-offset:4px}
+article{background:white;border-left:4px solid #197765;margin:1rem 0;padding:1.2rem}
+button,input,nav a{font:inherit;padding:.45rem .8rem;border:1px solid #b1c6d9;border-radius:6px}
+button{color:white;background:#105498;cursor:pointer}
+nav{display:flex;gap:.7rem;align-items:center}
+</style>
+<header>КАМПУС / УЧЕБНАЯ ЛЕНТА</header>
+<main></main>
+<script>
+const posts = [
+  ['В кампусе открылась выставка', 'В холле библиотеки показывают фотографии студентов.'],
+  ['Стартует турнир по шахматам', 'Партии пройдут в студенческом клубе.'],
+  ['Набор в научную школу', 'Участники проведут неделю в лаборатории.'],
+  ['Парусная регата в бухте', 'Команды встретятся на набережной.']
+];
+const main = document.querySelector('main');
+function render() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (params.has('article')) {
+    const [title, body] = posts[params.get('article')];
+    main.innerHTML = '<h1>' + title + '</h1><p>' + body + '</p><a href="#page=1">Все новости</a>';
+    return;
+  }
+  if (!params.has('page')) {
+    main.innerHTML = '<h1>Жизнь университета</h1><a href="#page=1">Все новости</a>';
+    return;
+  }
+  const page = Number(params.get('page'));
+  const q = params.get('q') || '';
+  const matches = posts.map(([title], id) => ({title, id}))
+    .filter(post => post.title.toLowerCase().includes(q.toLowerCase()));
+  main.innerHTML = '<h1>Новости</h1><form><input aria-label="Поиск по заголовку"> <button>Найти</button></form><p role="status"></p><section></section><nav aria-label="Страницы"></nav>';
+  const input = main.querySelector('input');
+  input.value = q;
+  main.querySelector('form').onsubmit = event => {
+    event.preventDefault();
+    location.hash = new URLSearchParams({page: 1, q: input.value.trim()});
+  };
+  main.querySelector('p').textContent = matches.length ? 'Страница ' + page : 'Новостей не найдено';
+  for (const {title,id} of matches.slice((page-1)*2, page*2)) {
+    main.querySelector('section').insertAdjacentHTML('beforeend',
+      '<article><a href="#article=' + id + '">' + title + '</a></article>');
+  }
+  for (let i=1; i<=Math.ceil(matches.length/2); i++) {
+    const link = document.createElement('a');
+    link.href = '#' + new URLSearchParams({page:i, q});
+    link.textContent = i;
+    if (i===page) link.setAttribute('aria-current','page');
+    main.querySelector('nav').append(link);
+  }
+}
+window.addEventListener('hashchange', render);
+render();
+</script>
+</html>
